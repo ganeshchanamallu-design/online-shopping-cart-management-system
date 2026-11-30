@@ -1,0 +1,14 @@
+const api='/api', $=s=>document.querySelector(s);let products=[],filter='All';const cash=n=>'₹'+Number(n).toLocaleString('en-IN',{maximumFractionDigits:0});
+async function req(path,opt={}){let r=await fetch(api+path,{headers:{'Content-Type':'application/json'},...opt});if(!r.ok)throw Error('Request failed');return r.json()}
+function toast(s){let t=$('#toast');t.textContent=s;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200)}
+async function loadProducts(){products=await req('/products');render()}
+function render(){let list=filter==='All'?products:products.filter(p=>p.category===filter);$('#products').innerHTML=list.map(p=>`<article class="card"><img src="${p.image}" alt="${p.name}"><span class="tag">${p.badge}</span><span class="price">${cash(p.price)}</span><h3>${p.name}</h3><p>${p.description}</p><button class="add" onclick="add(${p.id})">＋ ADD TO BAG</button></article>`).join('')}
+async function add(id){await req('/cart',{method:'POST',body:JSON.stringify({productId:id,quantity:1})});await loadCart();toast('Added to your bag')}
+async function loadCart(){let c=await req('/cart');$('#cartCount').textContent=c.count;$('#drawerCount').textContent='('+c.count+')';$('#cartTotal').textContent=cash(c.total);$('#cartItems').innerHTML=c.items.length?c.items.map(i=>`<div class="row"><img src="${i.product.image}"><div><h4>${i.product.name}</h4><p>${cash(i.product.price)} each</p><div class="qty"><button onclick="quantity(${i.product.id},${i.quantity-1})">−</button>${i.quantity}<button onclick="quantity(${i.product.id},${i.quantity+1})">＋</button></div></div><button class="remove" onclick="removeItem(${i.product.id})">Remove</button></div>`).join(''):'<p class="empty">Your bag is waiting for something good.</p>'}
+async function quantity(id,q){await req('/cart/'+id,{method:'PUT',body:JSON.stringify({quantity:q})});loadCart()}
+async function removeItem(id){await req('/cart/'+id,{method:'DELETE'});loadCart();toast('Item removed')}
+function open(){ $('#drawer').classList.add('open');$('#shade').classList.add('show')}function close(){ $('#drawer').classList.remove('open');$('#shade').classList.remove('show')}
+$('#openCart').onclick=open;$('#closeCart').onclick=close;$('#shade').onclick=close;
+document.querySelectorAll('.filters button').forEach(b=>b.onclick=()=>{document.querySelector('.filters .active').classList.remove('active');b.classList.add('active');filter=b.dataset.filter;render()});
+$('#checkout').onclick=async()=>{let c=await req('/cart');if(!c.count){toast('Your bag is empty');return}let o=await req('/checkout',{method:'POST'});await loadCart();close();toast(o.message+' '+cash(o.total))};
+loadProducts().then(loadCart).catch(()=>$('#products').textContent='Start the Java server, then refresh this page.');
